@@ -1,9 +1,9 @@
 # Maintainer: dh
-# Fork of Proton Pass (ProtonMail/WebClients proton-pass@1.43.1) adding Linux
+# Fork of Proton Pass (ProtonMail/WebClients proton-pass@1.45.0) adding Linux
 # fingerprint unlock through fprintd/polkit. Patches carry the fork delta.
 
 pkgname=proton-pass-biometrics
-pkgver=1.44.1
+pkgver=1.45.0
 pkgrel=1
 pkgdesc='Proton Pass desktop app with Linux fingerprint (fprintd) unlock — source-built fork'
 arch=('x86_64')
@@ -21,7 +21,7 @@ source=("${pkgname}-${pkgver}.tar.gz::https://github.com/ProtonMail/WebClients/a
         'ch.proton.pass.unlock.policy'
         '0001-rust-linux-biometrics-backend.patch'
         '0002-ts-enable-linux-biometrics.patch')
-sha512sums=('690fc26fd01db1214f53842459343973bd6e36bd570f526c048e18fbcafd52f2f2a713c8feb45f3c9192bf66728cc3977966e064c40ff9a23a268b5e44554acc'
+sha512sums=('240b9f834974ca6317f93fb072ffc9edb2bae5518ce8ed2f6dacd70871b700a45f0014f867e8ba48364cb9dc04ffc06fd40715a15653663b42fa969994a62f16'
             '72f941b649c86228f5df950de50f33f346c4ed3ebb36809e14d2ad099e78752edcb1fb8a85bb8314b2c673928397177424eeb3f8f39fc1c6047c430ed93bf541'
             'd14942d312304aa5fc76337161684ba34663da2ad9a000991ae49c11af5b750d82b1f69dddb13b1afcd6c72fae79c79beef9f11ba4201cc4b46c47f5ee6ff4c0'
             'bb9602fedd0c7b4707785b0f17b5ecfb1860a6d6f374e1549a231968eb7cf14c90a92a81da1abde0aa1957bb5e1ba2897172bfbac4f381542ebc557f144da3b7'
@@ -77,7 +77,7 @@ build() {
     mkdir -p "${srcdir}/corepack-bin"
     corepack enable --install-directory "${srcdir}/corepack-bin" pnpm
     export PATH="${srcdir}/corepack-bin:${PATH}"
-    # corepack pins pnpm to the tree's packageManager field (12.18.0), so no
+    # corepack pins pnpm to the tree's packageManager field (12.22.0), so no
     # system pnpm is needed. nodejs-lts-krypton (Node 24 LTS) is required: Node ≥25
     # hangs silently inside electron-forge's zip extraction and the build
     # completes without ever producing out/.
