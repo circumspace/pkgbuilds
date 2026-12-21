@@ -2,8 +2,8 @@
 # Upstream: https://github.com/vitorpamplona/amethyst (Nostr client, Compose Desktop build)
 
 pkgname=amethyst-desktop
-pkgver=1.18.0
-pkgrel=3
+pkgver=1.22.2
+pkgrel=1
 pkgdesc='Nostr client for desktop - Compose Desktop app with bundled JRE'
 arch=('x86_64' 'aarch64')
 
@@ -14,36 +14,42 @@ license=('MIT')
 options=('!strip' '!debug')
 
 # Mirrors the upstream .deb Depends field (jpackage runtime analysis):
-# libasound2->alsa-lib, libbrotli->brotli, libbsd->libbsd, libbz2->bzip2,
-# libexpat->expat, libfontconfig->fontconfig, libfreetype->freetype2,
-# libgl/libglvnd/libglx->libglvnd, libpng->libpng, libx11->libx11,
-# libxau->libxau, libxcb->libxcb, libxdmcp->libxdmcp, libxext->libxext,
+# libasound2->alsa-lib, libbrotli->brotli, libbz2->bzip2, libexpat->expat,
+# libffi->libffi, libfontconfig->fontconfig, libfreetype->freetype2,
+# libgl/libglvnd/libglx->libglvnd, libpng->libpng, libwayland-{client,cursor}
+# ->wayland, libx11->libx11, libxau->libxau, libxcb->libxcb,
+# libxkbcommon->libxkbcommon, libxdmcp->libxdmcp, libxext->libxext,
 # libxi->libxi, libxrender->libxrender, libxtst->libxtst, zlib->zlib,
 # gstreamer1.0-plugins-{base,good}, xdg-utils. glibc/gcc-libs omitted.
-# Added beyond the .deb Depends: the app execs 'secret-tool' for its Linux
-# keychain backend (upstream cli/secrets/SecretStore.kt) — a subprocess dep
-# invisible to jpackage's static runtime analysis. Needs a Secret Service
-# daemon at runtime; see optdepends.
+# (libbsd/libmd dropped upstream since 1.22; not linked by any bundled .so.)
+# libsecret: the CLI module shells out to 'secret-tool' for its Linux
+# keychain backend; the desktop app itself talks Secret Service over D-Bus
+# (java-keyring), but keep it — harmless and the comment lineage is kept.
+# Needs a Secret Service daemon at runtime; see optdepends.
 depends=(
   alsa-lib
   brotli
   bzip2
+  desktop-file-utils
   expat
   fontconfig
   freetype2
   gst-plugins-base
   gst-plugins-good
-  libbsd
+  libffi
   libglvnd
   libpng
   libsecret
+  libx11
   libxau
   libxcb
+  libxkbcommon
   libxdmcp
   libxext
   libxi
   libxrender
   libxtst
+  wayland
   xdg-utils
   zlib
 )
@@ -51,17 +57,22 @@ optdepends=('gnome-keyring: Secret Service daemon for the keychain backend'
   'gst-libav: additional audio/video codecs (upstream Recommends)')
 
 source_x86_64=("https://github.com/vitorpamplona/amethyst/releases/download/v${pkgver}/amethyst-desktop-${pkgver}-linux-x64.deb")
-sha256sums_x86_64=('ffb5aa09c6604ad10db04d4363770eb1ab32c9cbaefb39632122ff2c0e1f6d33')
+sha256sums_x86_64=('485bcd77701020c283fd1eaedc64d0e2d17ce774283ed6fe7a0684c827175476')
 source_aarch64=("https://github.com/vitorpamplona/amethyst/releases/download/v${pkgver}/amethyst-desktop-${pkgver}-linux-arm64.deb")
-sha256sums_aarch64=('d8a0989d0768fc61d11ffb6287a143e09535d284c4e061eb9f9c7d5813accf84')
+sha256sums_aarch64=('b79e9bfcc732ebc8ed6b86ed3c696d1ee4d29f31c199afd02bd07e4f99f14466')
 
 # The .deb is a jpackage layout: /opt/amethyst/{bin,lib/{app,runtime}},
-# bundled JRE under lib/runtime. Upstream ships no /usr integration
-# (its postinst registers the desktop file via xdg-desktop-menu), so we do it.
+# bundled JRE under lib/runtime. Since 1.22 upstream also ships
+# usr/share/applications/amethyst-Amethyst.desktop (same content, absolute
+# Icon path); we drop it and install our own amethyst.desktop with the
+# hicolor icon name. The desktop file gained MimeType=x-scheme-handler/*
+# (nostr:, amethyst:, nostrconnect:), so an .install script refreshes the
+# MIME database.
+install=amethyst-desktop.install
 package() {
   cd "${srcdir}"
 
-  bsdtar -xOf amethyst-desktop-*.deb data.tar.xz | bsdtar -xf - -C "${pkgdir}"
+  bsdtar -xOf "${pkgname}-${pkgver}"-*.deb data.tar.xz | bsdtar -xf - -C "${pkgdir}"
 
   # CLI launcher; the jpackage binary resolves its real path, symlinks are safe
   install -d "${pkgdir}/usr/bin"
@@ -72,6 +83,8 @@ package() {
   install -Dm644 "${pkgdir}/opt/amethyst/lib/amethyst-Amethyst.desktop" \
     "${pkgdir}/usr/share/applications/amethyst.desktop"
   sed -i 's|^Icon=.*|Icon=Amethyst|' "${pkgdir}/usr/share/applications/amethyst.desktop"
+  # Upstream's own copy would duplicate the entry; keep only ours.
+  rm -f "${pkgdir}/usr/share/applications/amethyst-Amethyst.desktop"
 
   install -Dm644 "${pkgdir}/opt/amethyst/lib/app/resources/licenses/LICENSE-MIT-amethyst.txt" \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
