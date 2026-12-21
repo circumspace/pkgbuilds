@@ -1,7 +1,7 @@
 # proton-pass-biometrics
 
 Source-built Arch package of [Proton Pass](https://proton.me/pass) desktop
-(`ProtonMail/WebClients`, tag `proton-pass@1.44.1`) with Linux fingerprint
+(`ProtonMail/WebClients`, tag `proton-pass@1.46.0`) with Linux fingerprint
 unlock added. The fork is carried entirely by two patches on top of the
 upstream tarball; nothing else is vendored.
 
@@ -32,7 +32,7 @@ it out on Linux in three places. The patches replace those stubs:
     response; other authorization failures remain biometric failures.
 - `0002-ts-enable-linux-biometrics.patch` — the TS wiring: the platform
   factory in `src/lib/biometrics/index.ts` (new `biometrics.linux.ts`,
-  same shape as the Windows factory, including the 1.44
+  same shape as the Windows factory, including the
   `assertPresenceVerified` contract), the `LockSetup.tsx` settings
   toggle, and `preload.ts`: upstream hardcodes
   `biometricsKeyAppBound: process.platform === 'darwin'`; the fork adds
@@ -77,18 +77,18 @@ dependencies automatically.
 
 ```sh
 makepkg -sf
-sudo pacman -U proton-pass-biometrics-1.44.1-1-x86_64.pkg.tar.zst
+sudo pacman -U proton-pass-biometrics-1.46.0-1-x86_64.pkg.tar.zst
 ```
 
 Every runtime dependency in the `PKGBUILD` is available from Arch's `core` or
 `extra` repository. The build dependencies are all in `extra`:
 
-- `nodejs-lts-krypton`: Node 24; upstream requires Node `^24.22.1`. If the
-  repository copy is older than 24.22.1 (pnpm enforces `engines` strictly,
-  `.npmrc` sets `engine-strict=true`), build under a newer Node 24, e.g.
-  `mise exec node@24.22 -- makepkg -f --nodeps` (see the Node note below).
+- `nodejs-lts-krypton`: Node 24; upstream requires Node `^26.15.0` (a
+  warning, not a hard error — pnpm does not enforce root `engines` during
+  install). Node 24 is used because Node ≥25 breaks electron-forge
+  packaging (see the Node note below).
 - `corepack`: provides the `corepack` command and fetches the upstream-pinned
-  pnpm 12.18.0 release.
+  pnpm 12.25.1 release.
 - `rust`: builds the native modules; upstream declares no minimum Rust version.
 
 No prerequisite package needs an AUR or manual installation. During the build,
@@ -101,7 +101,7 @@ Installing the package replaces `proton-pass-bin` through its `conflicts` and
 
 Upstream's `.npmrc` points `@protontech` packages to Proton's Nexus registry,
 but all are also available on the public npm registry, including
-`@protontech/logger@1.0.0`.
+`@protontech/logger@1.1.0`.
 
 > Node ≥25 must not drive the build: its packaging path exits silently
 > inside electron-forge (exit 0, no `out/`). pnpm and forge's child

@@ -1,4 +1,4 @@
---- a/applications/pass-desktop/src/lib/biometrics/biometrics.linux.ts
+--- /dev/null
 +++ b/applications/pass-desktop/src/lib/biometrics/biometrics.linux.ts
 @@ -0,0 +1,36 @@
 +import { uint8ArrayToBinaryString } from '@proton/shared/lib/helpers/encoding';
@@ -50,7 +50,7 @@
                      canCheckPresence: () => Promise.resolve(false),
 --- a/applications/pass-desktop/src/preload.ts
 +++ b/applications/pass-desktop/src/preload.ts
-@@ -51,8 +51,12 @@
+@@ -56,8 +56,12 @@
      /* secrets */
      /** Only the macOS keychain scopes a stored item to the requesting app signature.
       * On Windows any same-user process can read the store — and drive Hello — so no
