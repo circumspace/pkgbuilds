@@ -1,0 +1,23 @@
+pkgbase = whitenoise-linux
+	pkgdesc = Encrypted group chat over Nostr with MLS — Marmot desktop client
+	pkgver = 2026.11.27
+	pkgrel = 2
+	url = https://github.com/marmot-protocol/whitenoise-linux
+	arch = x86_64
+	license = AGPL-3.0-or-later
+	depends = curl
+	depends = glib2
+	depends = libarchive
+	depends = mpv
+	depends = openssl
+	depends = poppler-glib
+	depends = sdl3
+	depends = webkit2gtk-4.1
+	optdepends = gnome-keyring: Secret Service daemon for the encrypted vault
+	optdepends = noto-fonts-cjk: Japanese and Korean text (the .ttc is not bundled)
+	options = !strip
+	options = !debug
+	source_x86_64 = https://github.com/marmot-protocol/whitenoise-linux/releases/download/v2026.11.27-build.2/WhiteNoise-v2026.11.27-build.2-archlinux-x86_64.tar.zst
+	sha256sums_x86_64 = 83af20148952b03edb791e59fa18526f7385b650630770eca5ea3dfc747da836
+
+pkgname = whitenoise-linux

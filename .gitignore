@@ -2,6 +2,7 @@ src/
 pkg/
 *.tar.gz
 *.tar.xz
+*.tar.zst
 *.deb
 *.pkg.tar.*
 *.sig

@@ -10,6 +10,7 @@ own `PKGBUILD` and, where there is more to say, a `README.md`.
 | [`electron39-bin`](electron39-bin/) | aarch64 | Electron 39 runtime for `proton-pass` |
 | [`proton-pass-biometrics`](proton-pass-biometrics/) | x86_64 | Proton Pass Desktop with fingerprint unlock (fprintd + polkit) |
 | [`amethyst-desktop`](amethyst-desktop/) | x86_64, aarch64 | [Amethyst](https://github.com/vitorpamplona/amethyst) Nostr client for desktop, repackaged from upstream's `.deb` releases |
+| [`whitenoise-linux`](whitenoise-linux/) | x86_64 | [White Noise](https://github.com/marmot-protocol/whitenoise-linux) Marmot desktop client, repackaged from upstream's Arch tarball releases |
 
 ## Install with paru
 

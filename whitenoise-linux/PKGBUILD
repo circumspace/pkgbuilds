@@ -1,0 +1,53 @@
+# Maintainer: dh
+# Upstream: https://github.com/marmot-protocol/whitenoise-linux
+
+pkgname=whitenoise-linux
+pkgver=2026.11.27
+pkgrel=2
+pkgdesc='Encrypted group chat over Nostr with MLS — Marmot desktop client'
+arch=('x86_64')
+url='https://github.com/marmot-protocol/whitenoise-linux'
+license=('AGPL-3.0-or-later')
+
+# The upstream tag is v${pkgver}-build.${pkgrel} (build.2 → pkgrel 2).
+source_x86_64=("https://github.com/marmot-protocol/whitenoise-linux/releases/download/v${pkgver}-build.${pkgrel}/WhiteNoise-v${pkgver}-build.${pkgrel}-archlinux-x86_64.tar.zst")
+sha256sums_x86_64=('83af20148952b03edb791e59fa18526f7385b650630770eca5ea3dfc747da836')
+
+# Direct runtime needs of the binary and its helper programs
+# (usr/lib/whitenoise-linux/wn-*): SDL3 UI, mpv for media, curl for
+# relays/HTTPS, glib2 for the app core, openssl for the crypto helpers,
+# webkit2gtk-4.1 for the embedded webview helper, poppler-glib for the
+# PDF viewer, libarchive for the archive viewer. Everything else the
+# helpers link (cairo, freetype2, libpng, fontconfig, harfbuzz, pango,
+# libwebp, libjpeg-turbo, lcms2, libtiff, openjpeg2, libxml2, sqlite,
+# libxslt, gstreamer, ffmpeg codecs, SDL2, X11 libs, ...) is pulled in
+# transitively by those.
+depends=(
+  curl
+  glib2
+  libarchive
+  mpv
+  openssl
+  poppler-glib
+  sdl3
+  webkit2gtk-4.1
+)
+# The app keeps its vault in a Secret Service wallet; a provider must be
+# running and unlocked at login.
+optdepends=('gnome-keyring: Secret Service daemon for the encrypted vault'
+  'noto-fonts-cjk: Japanese and Korean text (the .ttc is not bundled)')
+
+# Repackaged prebuilt binaries; don't strip or split a debug package.
+options=('!strip' '!debug')
+
+package() {
+  cd "${srcdir}"
+
+  # The tarball is already a /usr tree: bin, lib/whitenoise-linux
+  # (helpers + bundled TTS runtime), share/whitenoise-linux (emoji,
+  # fonts, licenses), share/{applications,icons,metainfo}.
+  tar --zstd -xf "WhiteNoise-v${pkgver}-build.${pkgrel}-archlinux-x86_64.tar.zst" \
+    -C "${pkgdir}"
+
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
