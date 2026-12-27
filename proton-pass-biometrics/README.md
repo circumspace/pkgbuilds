@@ -8,41 +8,40 @@ upstream tarball; nothing else is vendored.
 Replaces `proton-pass-bin` (same binary name `proton-pass`, same desktop
 entry, bundled Electron — no system `electron` dependency).
 
-## How it works
+## Unlock behavior
 
-Upstream ships the full biometrics machinery for Windows and macOS and stubs
-it out on Linux in three places. The patches replace those stubs:
+The fingerprint prompt unlocks the desktop UI. Proton Pass follows its
+[upstream rules for a platform without app-bound key storage](https://github.com/ProtonMail/WebClients/blob/proton-pass%401.46.0/packages/pass/lib/auth/lock/biometrics/adapter.ts).
+An online session can use the system prompt. Starting offline requires
+your Proton password. Browser extension unlock that requires a stored
+secret is unsupported by this backend.
 
-- `0001-rust-linux-biometrics-backend.patch` — real implementation for
-  `applications/pass-desktop/native/shared`:
-  - `can_check_presence`: true iff fprintd (`net.reactivated.Fprint`) has a
-    device with at least one enrolled finger for the current user **and**
-    `pkcheck` is on PATH. Any failure is reported as `false`, never an error
-    (upstream semantics: false hides the option).
-  - `check_presence`: `pkcheck --allow-user-interaction --action-id
-    ch.proton.pass.unlock --process <pid of the Electron main process>`.
-    The action is `auth_self` for active local sessions, so polkit asks PAM,
-    and `/etc/pam.d/polkit-1` puts `pam_fprintd.so` first with a password
-    fallback — the desktop agent (Omarchy) shows the fingerprint prompt.
-  - `get_secret`/`set_secret`/`delete_secret`: Secret Service (gnome-keyring
-    login collection) via zbus, matching macOS keychain / Windows DPAPI
-    semantics upstream uses. No app-level PIN prompt: the polkit/PAM path is
-    the authentication, and it already has a password fallback.
-  - A dismissed polkit prompt maps to upstream's biometric-cancelled
-    response; other authorization failures remain biometric failures.
-- `0002-ts-enable-linux-biometrics.patch` — the TS wiring: the platform
-  factory in `src/lib/biometrics/index.ts` (new `biometrics.linux.ts`,
-  same shape as the Windows factory, including the
-  `assertPresenceVerified` contract), the `LockSetup.tsx` settings
-  toggle, and `preload.ts`: upstream hardcodes
-  `biometricsKeyAppBound: process.platform === 'darwin'`; the fork adds
-  `linux` so the vault key persists in the keyring and biometric unlock
-  survives app restarts (chosen over upstream's no-key-at-rest model for
-  Windows-like stores).
+- The Linux backend checks for `/usr/bin/pkcheck` and an enrolled finger
+  through fprintd. If the check fails, the settings hide the option unless
+  it is already selected.
+- The backend keeps a system bus connection open and passes its unique
+  name to polkit for the `ch.proton.pass.unlock` action. An active local
+  session uses `auth_self`. PAM decides which methods to offer. On Omarchy
+  this normally means a fingerprint with the system password as fallback.
+- Only a successful authorization unlocks the UI. Dismissing the prompt
+  cancels the attempt. Other failures leave the app locked.
+- The Linux bridge rejects biometric key reads, writes and deletions.
+  GNOME Keyring can share unlocked entries with other programs in the
+  user session. It cannot provide the app binding required to persist
+  a biometric unlock key.
 
-The vault unlock key (`offlineKey_biometrics::<localID>` attribute `key`)
-is stored in the keyring when the biometrics lock is enabled; unlocking
-verifies presence through polkit and decrypts with that key.
+## Upgrading from a build that stored keys
+
+Check that you can sign in with your password before updating. Once you
+resume your session or unlock with your password, Proton Pass can clear
+the old biometric envelope from its saved session. The upstream cleanup
+may log a warning because the Linux backend rejects key removal.
+
+The update leaves existing Secret Service entries untouched. Older builds
+used a local account index that does not identify a unique installation or
+collection. Automatically removing matches could delete another profile's
+entry. If you need to retire old entries, verify their ownership separately.
+The new backend never uses them.
 
 ## Layout
 
@@ -56,28 +55,12 @@ ch.proton.pass.unlock.policy     polkit action, installed to /usr/share/polkit-1
 
 ## Build & install
 
-The build is heavy (pnpm install of the whole pass-desktop tree, webpack, forge
-packaging, cargo) — do not run it on the laptop. The intended setup is a
-podman build container (rootless, reproducible, no host-state dependencies).
-Until that container exists, a stopgap script builds on a private build host
-that is not part of this repo's published surface — see `AGENTS.md` in the
-repository root:
-
-```sh
-./build-on-daemon.sh    # stopgap: rsyncs sources, builds remotely, fetches the package
-sudo pacman -U proton-pass-biometrics-<ver>-1-x86_64.pkg.tar.zst
-```
-
-The script provisions its own toolchain via mise (node 24.22.3 +
-its bundled corepack, rust) and runs `makepkg -f --nodeps`, so no pacman
-packages are touched on the build host.
-
-Building locally instead: `makepkg -s` installs missing official-repository
-dependencies automatically.
+Use a disposable Arch build environment with Node 24. Transfer the
+resulting package to the target system for installation.
 
 ```sh
 makepkg -sf
-sudo pacman -U proton-pass-biometrics-1.46.0-1-x86_64.pkg.tar.zst
+sudo pacman -U proton-pass-biometrics-1.46.0-2-x86_64.pkg.tar.zst
 ```
 
 Every runtime dependency in the `PKGBUILD` is available from Arch's `core` or
@@ -111,11 +94,17 @@ but all are also available on the public npm registry, including
 > `nodejs-lts-krypton`. The PKGBUILD's build() guards against a wrong
 > `node` before the long install.
 
-## Assumptions
+## Verification
 
-- The gnome-keyring login collection is unlocked at session start (PAM).
-  If it is not, `get_secret` fails and the app falls back to password
-  unlock — see `gnome-keyring-pam` in `/etc/pam.d/system-auth`.
-- The fingerprint prompt comes from the session's polkit authentication
-  agent; without one, `pkcheck --allow-user-interaction` cannot prompt and
-  verification fails closed (password unlock still works).
+Run the following from the prepared source tree after installing build
+dependencies in the build environment.
+
+```sh
+cd applications/pass-desktop
+cargo test --locked --manifest-path native/Cargo.toml -p shared biometrics
+pnpm exec vitest run src/lib/biometrics/biometrics.linux.spec.ts src/preload.linux.spec.ts
+```
+
+For a desktop smoke test, use a test account and a running polkit agent.
+Lock the Pass desktop app and check approval, dismissal and denial.
+Restart offline and verify that the password prompt appears.
