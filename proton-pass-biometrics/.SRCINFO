@@ -1,7 +1,7 @@
 pkgbase = proton-pass-biometrics
 	pkgdesc = Proton Pass desktop app with Linux fingerprint (fprintd) unlock — source-built fork
 	pkgver = 1.46.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://proton.me/pass
 	arch = x86_64
 	license = GPL-3.0-or-later
@@ -47,8 +47,8 @@ pkgbase = proton-pass-biometrics
 	source = 0002-ts-enable-linux-biometrics.patch
 	sha512sums = e31ca2b69d1abbe456d169f0e790ce8c3fa82eb702c50786e0197278e3bf8c57a15e4d6bafab1fa31d3134c19045fdbc886721ad46bf316edd1bf7ec8a3a2340
 	sha512sums = 72f941b649c86228f5df950de50f33f346c4ed3ebb36809e14d2ad099e78752edcb1fb8a85bb8314b2c673928397177424eeb3f8f39fc1c6047c430ed93bf541
-	sha512sums = d14942d312304aa5fc76337161684ba34663da2ad9a000991ae49c11af5b750d82b1f69dddb13b1afcd6c72fae79c79beef9f11ba4201cc4b46c47f5ee6ff4c0
-	sha512sums = 3d52bc4f9af072b4c3c0e1d4a4a4c742e4e589d3711309d395b7413ef771978e67acef2fa456bf069277f6fec2e4af2b9bd07aac064ce53b4664a5cc77b46baf
-	sha512sums = 7ccc8124bf71b609e290260d1946adc6a05d21ea173a460ee0ab3c6121df26b445b3df4da650de495fb4f363fc473d2aa3b726f9dbac101bbfa38bac51e2c5d3
+	sha512sums = 7e56b22f536a12200361815f078e264f6d374e0572aabf36622b08459b5128e0f09d71d899c319832a627001ad83a7d76e05a90a777b6baca40eab02098fc9ef
+	sha512sums = 14909513728e5f2ceead9c30cb39d9422054e92c4d38369e35db3b68ad6a5082a6d2f68eb10a3d1ccd17b56f832ef16eb378edc891c2828b18b05acd8ac07348
+	sha512sums = 1dfe4b1260d959d5c1fb55ffb45bded74f1a7da991d46a1580d823380c331e288a3558f0bc6312bf78f05819cb47d1b4a618ef5ce697cc6355ea511924c289e3
 
 pkgname = proton-pass-biometrics

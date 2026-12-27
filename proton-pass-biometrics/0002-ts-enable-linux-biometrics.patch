@@ -1,45 +1,30 @@
 --- /dev/null
 +++ b/applications/pass-desktop/src/lib/biometrics/biometrics.linux.ts
-@@ -0,0 +1,36 @@
-+import { uint8ArrayToBinaryString } from '@proton/shared/lib/helpers/encoding';
-+
+@@ -0,0 +1,21 @@
 +import { biometric as linuxBiometrics } from 'proton-pass-desktop-native';
 +
 +import { assertPresenceVerified } from './errors';
-+import type { BiometricsFactory, BiometricsPlatformHandler } from './types';
++import type { BiometricsFactory } from './types';
 +
-+const factory: BiometricsFactory = (getWindow) => {
-+    /** The native backend ignores the window handle on linux: the polkit
-+     * authentication agent owns its own prompt window. Pass it through anyway. */
-+    const checkPresence = async (reason = 'Proton Pass wants to unlock') => {
-+        const handle = getWindow()?.getNativeWindowHandle();
-+        assertPresenceVerified(await linuxBiometrics.checkPresence(handle ?? Buffer.alloc(0), reason));
-+    };
++// The desktop adapter handles presence-only unlock. Never access a shared
++// keyring, including when a previous release left a legacy key behind.
++const unsupported = (): Promise<never> => Promise.reject(new Error('Biometric key storage is unsupported on Linux'));
 +
-+    const biometrics: BiometricsPlatformHandler = {
-+        canCheckPresence: () => linuxBiometrics.canCheckPresence().catch(() => false),
-+        checkPresence: (reason) => checkPresence(reason),
-+        getSecret: async (key, _version) => {
-+            await checkPresence();
-+
-+            const secretBytes = (await linuxBiometrics.getSecret(key)) as Uint8Array<ArrayBuffer>;
-+            if (!secretBytes) return null;
-+
-+            /* Linux never shipped the version 1 legacy format: secrets are
-+             * stored as raw byte arrays without any string conversion. */
-+            return uint8ArrayToBinaryString(secretBytes);
-+        },
-+        setSecret: (key, secret) => linuxBiometrics.setSecret(key, secret),
-+        deleteSecret: (key) => linuxBiometrics.deleteSecret(key),
-+    };
-+
-+    return biometrics;
-+};
++const factory: BiometricsFactory = () => ({
++    canCheckPresence: () => linuxBiometrics.canCheckPresence().catch(() => false),
++    checkPresence: async (reason = 'Proton Pass wants to unlock') => {
++        // The polkit agent owns the prompt window on Linux.
++        assertPresenceVerified(await linuxBiometrics.checkPresence(Buffer.alloc(0), reason));
++    },
++    getSecret: unsupported,
++    setSecret: unsupported,
++    deleteSecret: unsupported,
++});
 +
 +export default factory;
 --- a/applications/pass-desktop/src/lib/biometrics/index.ts
 +++ b/applications/pass-desktop/src/lib/biometrics/index.ts
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,8 @@ const factory: BiometricsFactory = (getWindow) => {
                  return (require('./biometrics.windows').default as BiometricsFactory)(getWindow);
              case 'darwin':
                  return (require('./biometrics.macos').default as BiometricsFactory)(getWindow);
@@ -48,31 +33,87 @@
              default:
                  return {
                      canCheckPresence: () => Promise.resolve(false),
---- a/applications/pass-desktop/src/preload.ts
-+++ b/applications/pass-desktop/src/preload.ts
-@@ -56,8 +56,12 @@
-     /* secrets */
-     /** Only the macOS keychain scopes a stored item to the requesting app signature.
-      * On Windows any same-user process can read the store — and drive Hello — so no
--     * key material may live there. */
--    biometricsKeyAppBound: process.platform === 'darwin',
-+     * key material may live there.
-+     *
-+     * Linux fork: the biometrics key lives in the Secret Service login collection,
-+     * a per-user store unlocked through PAM — not app-signature-bound, but the same
-+     * per-user trust boundary macOS relies on. */
-+    biometricsKeyAppBound: process.platform === 'darwin' || process.platform === 'linux',
-     canCheckPresence: () => invoke('biometrics:canCheckPresence'),
-     checkPresence: (reason) => invoke('biometrics:checkPresence', reason),
-     getSecret: (key, version) => invoke('biometrics:getSecret', key, version),
 --- a/packages/pass/components/Settings/LockSetup.tsx
 +++ b/packages/pass/components/Settings/LockSetup.tsx
-@@ -27,7 +27,7 @@
+@@ -27,7 +27,8 @@ export const LockSetup: FC<Props> = ({ noTTL = false }) => {
       * or if lockMode is already biometrics (eg. when rolling back the flag)
       */
      const showBiometricsOption =
 -        password.enabled && BUILD_TARGET !== 'linux' && (DESKTOP_BUILD || lock.mode === LockMode.BIOMETRICS);
-+        password.enabled && (DESKTOP_BUILD || lock.mode === LockMode.BIOMETRICS);
++        password.enabled &&
++        (lock.mode === LockMode.BIOMETRICS || (DESKTOP_BUILD && (BUILD_TARGET !== 'linux' || biometrics.enabled)));
  
      const showDesktopOption = extensionBiometrics.enabled || lock.mode === LockMode.DESKTOP;
  
+--- /dev/null
++++ b/applications/pass-desktop/src/lib/biometrics/biometrics.linux.spec.ts
+@@ -0,0 +1,46 @@
++import { describe, expect, it, vi } from 'vitest';
++
++import { biometric } from 'proton-pass-desktop-native';
++
++import factory from './biometrics.linux';
++import { PRESENCE_CANCELLED_MESSAGE } from './errors';
++
++vi.mock('proton-pass-desktop-native', () => ({
++    biometric: {
++        canCheckPresence: vi.fn(),
++        checkPresence: vi.fn(),
++        getSecret: vi.fn(),
++        setSecret: vi.fn(),
++        deleteSecret: vi.fn(),
++    },
++}));
++
++const linux = factory(() => null);
++
++describe('Linux biometric lock', () => {
++    it('treats a failed device probe as unavailable', async () => {
++        vi.mocked(biometric.canCheckPresence).mockRejectedValueOnce(new Error('no device'));
++        await expect(linux.canCheckPresence()).resolves.toBe(false);
++    });
++
++    it('distinguishes verification, dismissal and failure', async () => {
++        vi.mocked(biometric.checkPresence)
++            .mockResolvedValueOnce(true)
++            .mockResolvedValueOnce(false)
++            .mockRejectedValueOnce(new Error('denied'));
++
++        await expect(linux.checkPresence()).resolves.toBeUndefined();
++        await expect(linux.checkPresence()).rejects.toThrow(PRESENCE_CANCELLED_MESSAGE);
++        await expect(linux.checkPresence()).rejects.toThrow('denied');
++    });
++
++    it('rejects storage operations without accessing any keyring', async () => {
++        vi.mocked(biometric.checkPresence).mockResolvedValue(true);
++        await expect(linux.getSecret('test', 2)).rejects.toThrow('unsupported');
++        await expect(linux.setSecret('test', new Uint8Array())).rejects.toThrow('unsupported');
++        await expect(linux.deleteSecret('test')).rejects.toThrow('unsupported');
++        expect(biometric.getSecret).not.toHaveBeenCalled();
++        expect(biometric.setSecret).not.toHaveBeenCalled();
++        expect(biometric.deleteSecret).not.toHaveBeenCalled();
++    });
++});
+--- /dev/null
++++ b/applications/pass-desktop/src/preload.linux.spec.ts
+@@ -0,0 +1,20 @@
++import { contextBridge } from 'electron';
++import { expect, it, vi } from 'vitest';
++
++vi.mock('electron', () => ({ contextBridge: { exposeInMainWorld: vi.fn() }, ipcRenderer: {} }));
++vi.mock('@proton/desktop/disableMouseNavigation', () => ({ disableMouseNavigation: vi.fn() }));
++vi.mock('@proton/utils/noop', () => ({ default: vi.fn() }));
++vi.mock('./lib/account-back-button', () => ({ setupAccountBackButton: vi.fn() }));
++
++it.runIf(process.platform === 'linux')('keeps the biometric unlock key out of persistent storage', async () => {
++    vi.stubGlobal('BUILD_TARGET', 'linux');
++    try {
++        await import('./preload');
++    } finally {
++        vi.unstubAllGlobals();
++    }
++    expect(contextBridge.exposeInMainWorld).toHaveBeenCalledWith(
++        'ctxBridge',
++        expect.objectContaining({ biometricsKeyAppBound: false })
++    );
++});
